@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Building2, Loader2, Lock, Mail } from "lucide-react";
+import { Loader2, Lock, Mail } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 
 const BG_IMAGE =
   "https://images.unsplash.com/photo-1552072232-059f1a5d76c5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwzfHxhYnN0cmFjdCUyMGJsdWUlMjBhcmNoaXRlY3R1cmV8ZW58MHx8fHwxNzg1MTIzOTUwfDA&ixlib=rb-4.1.0&q=85";
@@ -45,9 +46,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-slate-900/70" />
         <div className="relative z-10 flex h-full flex-col justify-between p-12 text-white">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-700">
-              <Building2 className="h-6 w-6" />
-            </div>
+            <BrandLogo size={48} />
             <div>
               <div className="font-heading text-lg font-bold">IPOJK Kepri</div>
               <div className="text-xs text-slate-300">Ikatan Pegawai OJK Komisariat Provinsi Kepri</div>
@@ -75,9 +74,7 @@ export default function LoginPage() {
       <div className="flex items-center justify-center bg-white px-6 py-16">
         <div className="w-full max-w-md">
           <div className="lg:hidden mb-8 flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700">
-              <Building2 className="h-6 w-6 text-white" />
-            </div>
+            <BrandLogo size={44} />
             <div>
               <div className="font-heading text-base font-bold text-slate-900">IPOJK Kepri</div>
               <div className="text-xs text-slate-500">Laporan Kegiatan Semester</div>
