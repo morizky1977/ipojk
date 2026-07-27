@@ -1,0 +1,90 @@
+{
+  "theme": "light",
+  "typography": {
+    "headings": "Manrope",
+    "body": "IBM Plex Sans",
+    "hierarchy": {
+      "h1": "text-4xl font-extrabold tracking-tight text-slate-900",
+      "h2": "text-2xl font-bold tracking-tight text-slate-800",
+      "h3": "text-lg font-semibold tracking-tight text-slate-800",
+      "body": "text-sm text-slate-600 leading-relaxed",
+      "label": "text-xs font-semibold uppercase tracking-[0.1em] text-slate-500"
+    }
+  },
+  "colors": {
+    "background": "bg-slate-50",
+    "surface": "bg-white",
+    "primary": "bg-blue-700",
+    "primary_text": "text-slate-900",
+    "secondary": "bg-slate-900",
+    "accent": "bg-amber-500",
+    "muted": "text-slate-500",
+    "border": "border-slate-200",
+    "table_hover": "hover:bg-slate-50"
+  },
+  "visual_enhancers": {
+    "borders": "1px solid subtle borders (border-slate-200) on all cards to maintain crisp layout.",
+    "shadows": "Minimal shadows, rely on structural borders. Use shadow-sm for cards, shadow-xl for modals.",
+    "radius": "rounded-xl for main structural containers/cards, rounded-md for inputs and buttons.",
+    "glassmorphism": "backdrop-blur-xl bg-slate-900/40 for modal overlays to create a premium focus state. Do NOT use transparent backgrounds without blur for overlays."
+  },
+  "components": {
+    "cards": "Flat solid surfaces. border border-slate-200 bg-white rounded-xl p-6. No heavy drop shadows.",
+    "tables": "Shadcn table. Sticky header with bg-slate-50/80 and backdrop-blur. Clear row hover state (hover:bg-slate-50). Clickable rows trigger detail modal.",
+    "buttons": "Primary: bg-blue-700 hover:bg-blue-800 text-white rounded-md transition-colors. Secondary/Outline: bg-white border border-slate-200 text-slate-700 hover:bg-slate-50.",
+    "modals": "Used for 'Detail Kegiatan'. Glassmorphism overlay. White background for modal content, strict max height with internal scrolling for large details.",
+    "forms": "Vertical layout. Labels above inputs. Sub-categories dynamically appear based on Main Category (Olahraga / Kegiatan Lainnya) selection. Use Shadcn inputs, selects, and file dropzones.",
+    "tabs_filters": "Use Shadcn Tabs or simple pill buttons for Semester 1 (Jan-Jun) vs Semester 2 (Jul-Des) filtering. Active state: bg-slate-900 text-white."
+  },
+  "grids_and_layouts": {
+    "overall": "Sidebar navigation (w-64, bg-slate-900 text-white) + Main Content area (flex-1, bg-slate-50).",
+    "dashboard": "Bento Grid pattern. Top row: Summary Cards (Total Anggaran, Total Kegiatan, dll) using grid-cols-1 md:grid-cols-3. Middle row: Filter controls. Bottom row: Data Table spanning full width."
+  },
+  "motion": {
+    "hover": "Subtle -translate-y-[1px] on clickable summary cards. Background color transition on buttons.",
+    "modals": "Fade in with slight scale up (using Framer Motion or Tailwind animate-in zoom-in-95).",
+    "table_rows": "bg-slate-50 transition on hover to indicate clickability."
+  },
+  "accessibility": {
+    "contrast": "Strict adherence to WCAG AA. Text on buttons must be white against blue-700.",
+    "aria": "Use aria-labels for icon buttons. Focus rings (focus:ring-2 focus:ring-blue-500 focus:ring-offset-1) mandatory on inputs and buttons.",
+    "testing": "All interactive elements MUST include data-testid attribute (e.g., data-testid='login-submit-button', data-testid='semester-1-filter')."
+  },
+  "media": {
+    "login_background": {
+      "url": "https://images.unsplash.com/photo-1552072232-059f1a5d76c5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwzfHxhYnN0cmFjdCUyMGJsdWUlMjBhcmNoaXRlY3R1cmV8ZW58MHx8fHwxNzg1MTIzOTUwfDA&ixlib=rb-4.1.0&q=85",
+      "description": "an abstract photograph of a curved wall (Premium blue architectural abstract for login screen split layout)"
+    },
+    "login_background_fallback": {
+      "url": "https://images.unsplash.com/photo-1493397212122-2b85dda8106b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGJsdWUlMjBhcmNoaXRlY3R1cmV8ZW58MHx8fHwxNzg1MTIzOTUwfDA&ixlib=rb-4.1.0&q=85",
+      "description": "a building with wavy lines on it against a blue sky"
+    }
+  },
+  "3d_libraries": {
+    "usage": "Not recommended for this specific institutional data entry dashboard. Maintain focus on 2D data clarity, form usability, and fast data rendering."
+  },
+  "instructions_to_main_agent": [
+    "Install required fonts: Manrope (Headings) and IBM Plex Sans (Body).",
+    "Set up React Router for /login and /dashboard, /input-kegiatan, /pengurus.",
+    "Implement JWT-based mock auth protecting the dashboard routes. Only mock 'registered pengurus' can login.",
+    "Build the Sidebar layout with navigation to Dashboard, Input Kegiatan, Pengurus (Admin).",
+    "In Dashboard: Create Summary Cards, Semester Filter Tabs, and the main Data Table. Add dummy data reflecting IPOJK activities.",
+    "In Input Kegiatan: Create form with Category (Olahraga / Kegiatan Lainnya), Sub-category, Date, Nominal, and File upload mock zones (Nota, Foto Kegiatan, Absensi).",
+    "Ensure all buttons, inputs, and clickable elements have descriptive data-testid attributes.",
+    "Add 'Export to Excel' mock button on the dashboard.",
+    "Implement detail modal for table row clicks showing full data and uploaded images.",
+    "Use Lucide React for icons."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Do not use generic centered layouts or simplistic gradients.",
+    "Create depth through layered design elements with z-index hierarchy and subtle borders.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur) for overlays.",
+    "Do not apply universal transition (`transition: all`). Add transitions for specific interactive elements.",
+    "Do not center align the app container (`.App { text-align: center; }` is forbidden).",
+    "Always use modern button styles (rounded-md with interaction animations).",
+    "Never use AI assistant Emoji characters (🤖🧠💭) for icons. Use standard icon libraries.",
+    "Use 2-3x more spacing than feels comfortable (e.g., p-6 or p-8 for cards).",
+    "Add subtle hover states to table rows and cards.",
+    "Never use placeholder URLs for images. Use the provided media URLs."
+  ]
+}
