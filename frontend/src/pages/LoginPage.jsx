@@ -140,7 +140,7 @@ export default function LoginPage() {
 
           <div className="mt-8 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
             <div className="font-semibold text-slate-700 mb-1">Butuh akses?</div>
-            Hubungi admin komisariat untuk didaftarkan sebagai pengurus. Sistem ini bersifat privat dan tertutup untuk pihak luar.
+            Hubungi admin website entry kegiatan IPOJK Komisariat Provinsi Kepri yang bersifat privat dan tertutup untuk pihak selain pengurus IPOJK.
           </div>
         </div>
       </div>
