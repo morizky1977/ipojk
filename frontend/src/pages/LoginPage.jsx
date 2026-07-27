@@ -48,7 +48,7 @@ export default function LoginPage() {
           <div className="flex items-center gap-3">
             <BrandLogo size={48} />
             <div>
-              <div className="font-heading text-lg font-bold">IPOJK Kepri</div>
+              <div className="font-heading text-lg font-bold">IPOJK Prov. Kepri</div>
               <div className="text-xs text-slate-300">Ikatan Pegawai OJK Komisariat Provinsi Kepri</div>
             </div>
           </div>
@@ -76,7 +76,7 @@ export default function LoginPage() {
           <div className="lg:hidden mb-8 flex items-center gap-3">
             <BrandLogo size={44} />
             <div>
-              <div className="font-heading text-base font-bold text-slate-900">IPOJK Kepri</div>
+              <div className="font-heading text-base font-bold text-slate-900">IPOJK Prov. Kepri</div>
               <div className="text-xs text-slate-500">Laporan Kegiatan Semester</div>
             </div>
           </div>

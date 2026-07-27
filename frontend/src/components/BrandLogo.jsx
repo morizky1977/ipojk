@@ -29,13 +29,13 @@ export default function BrandLogo({ size = 44, className = "", iconClassName = "
   return (
     <div
       style={style}
-      className={`flex items-center justify-center rounded-xl bg-white overflow-hidden ring-1 ring-slate-200 ${className}`}
+      className={`flex items-center justify-center rounded-xl bg-white overflow-hidden ${className}`}
       data-testid="brand-logo"
     >
       <img
         src={BRAND_LOGO_URL}
         alt="IPOJK Kepri"
-        className="h-full w-full object-contain p-1"
+        className="h-full w-full object-contain"
         onError={() => setBroken(true)}
       />
     </div>
