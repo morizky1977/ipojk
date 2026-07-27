@@ -73,12 +73,16 @@ export default function InputKegiatanPage() {
     }
     setSubmitting(true);
     try {
+      const dt = form.tanggal;
       await api.post("/kegiatan", {
         ...form,
         nominal: Number(String(form.nominal).replace(/[^\d.-]/g, "")),
       });
       toast.success("Kegiatan berhasil disimpan");
-      nav("/dashboard");
+      const m = parseInt(dt.split("-")[1], 10);
+      const s = m <= 6 ? 1 : 2;
+      const y = dt.split("-")[0];
+      nav(`/dashboard?semester=${s}&tahun=${y}`);
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail) || "Gagal menyimpan");
     } finally {

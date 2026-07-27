@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api, { formatApiError, formatRupiah, formatTanggal } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -32,12 +33,15 @@ import {
   ImageIcon,
 } from "lucide-react";
 
-const currentYear = new Date().getFullYear();
+const now = new Date();
+const currentYear = now.getFullYear();
+const currentSemester = now.getMonth() + 1 <= 6 ? "1" : "2";
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [semester, setSemester] = useState("1");
-  const [tahun, setTahun] = useState(String(currentYear));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [semester, setSemesterState] = useState(searchParams.get("semester") || currentSemester);
+  const [tahun, setTahunState] = useState(searchParams.get("tahun") || String(currentYear));
   const [kategori, setKategori] = useState("Semua");
   const [rows, setRows] = useState([]);
   const [summary, setSummary] = useState({ total_kegiatan: 0, total_nominal: 0, per_kategori: {} });
@@ -45,12 +49,25 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState(null);
 
+  const setSemester = (v) => {
+    setSemesterState(v);
+    const next = new URLSearchParams(searchParams);
+    next.set("semester", v);
+    setSearchParams(next, { replace: true });
+  };
+  const setTahun = (v) => {
+    setTahunState(v);
+    const next = new URLSearchParams(searchParams);
+    next.set("tahun", v);
+    setSearchParams(next, { replace: true });
+  };
+
   const fetchYears = async () => {
     try {
       const { data } = await api.get("/kegiatan/years");
       const list = Array.isArray(data) && data.length ? data : [currentYear];
       setYears(list);
-      if (!list.map(String).includes(tahun)) setTahun(String(list[0]));
+      if (!list.map(String).includes(tahun)) setTahunState(String(list[0]));
     } catch {}
   };
 
@@ -258,10 +275,31 @@ export default function DashboardPage() {
         ) : rows.length === 0 ? (
           <div className="p-16 text-center">
             <FileText className="mx-auto h-10 w-10 text-slate-300" />
-            <p className="mt-3 font-heading font-semibold text-slate-700">Belum ada kegiatan</p>
-            <p className="text-sm text-slate-500">
-              Tambahkan kegiatan pertama melalui menu <span className="font-semibold">Input Kegiatan</span>.
+            <p className="mt-3 font-heading font-semibold text-slate-700">
+              Tidak ada kegiatan pada Semester {semester} / {tahun}
+              {kategori !== "Semua" ? ` untuk kategori "${kategori}"` : ""}
             </p>
+            <p className="text-sm text-slate-500 mt-1">
+              Coba ganti filter <span className="font-semibold">Semester</span>,{" "}
+              <span className="font-semibold">Tahun</span>, atau{" "}
+              <span className="font-semibold">Kategori</span> di atas — atau tambahkan kegiatan baru
+              melalui menu <span className="font-semibold">Input Kegiatan</span>.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSemester(semester === "1" ? "2" : "1")}
+                data-testid="switch-semester-suggestion"
+              >
+                Lihat Semester {semester === "1" ? "2" : "1"}
+              </Button>
+              {kategori !== "Semua" && (
+                <Button variant="outline" size="sm" onClick={() => setKategori("Semua")}>
+                  Reset Kategori
+                </Button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto">
