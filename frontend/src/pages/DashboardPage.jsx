@@ -32,7 +32,6 @@ import {
   FileText,
   ImageIcon,
 } from "lucide-react";
-
 const now = new Date();
 const currentYear = now.getFullYear();
 const currentSemester = now.getMonth() + 1 <= 6 ? "1" : "2";
@@ -386,9 +385,9 @@ export default function DashboardPage() {
                   Lampiran
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <ImagePreview label="Nota" src={detail.nota_image} />
-                  <ImagePreview label="Foto Kegiatan" src={detail.foto_kegiatan_image} />
-                  <ImagePreview label="Absensi" src={detail.absensi_image} />
+                  <AttachmentPreview label="Nota" image={detail.nota_image} file={detail.nota_file} />
+                  <AttachmentPreview label="Foto Kegiatan" image={detail.foto_kegiatan_image} file={detail.foto_kegiatan_file} />
+                  <AttachmentPreview label="Absensi" image={detail.absensi_image} file={detail.absensi_file} />
                 </div>
               </div>
 
@@ -423,8 +422,10 @@ function InfoBox({ icon: Icon, label, value }) {
   );
 }
 
-function ImagePreview({ label, src }) {
-  if (!src) {
+function AttachmentPreview({ label, image, file }) {
+  const testId = `attachment-${label.toLowerCase().replace(/\s+/g, "-")}`;
+
+  if (!image && !file) {
     return (
       <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 flex flex-col items-center justify-center text-center">
         <ImageIcon className="h-6 w-6 text-slate-400" />
@@ -433,20 +434,48 @@ function ImagePreview({ label, src }) {
       </div>
     );
   }
+
+  if (image) {
+    return (
+      <a
+        href={image}
+        target="_blank"
+        rel="noreferrer"
+        className="group rounded-lg border border-slate-200 overflow-hidden bg-white"
+        data-testid={testId}
+      >
+        <div className="aspect-video w-full bg-slate-100 overflow-hidden">
+          <img src={image} alt={label} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+        </div>
+        <div className="px-3 py-2 border-t border-slate-200">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-600">{label}</div>
+          <div className="text-[10px] text-blue-700">Klik untuk memperbesar</div>
+        </div>
+      </a>
+    );
+  }
+
+  // PDF (or non-image) file on server
+  const token = localStorage.getItem("ipojk_token") || "";
+  const base = process.env.REACT_APP_BACKEND_URL;
+  const href = `${base}/api/files/${file}?token=${encodeURIComponent(token)}`;
   return (
     <a
-      href={src}
+      href={href}
       target="_blank"
       rel="noreferrer"
       className="group rounded-lg border border-slate-200 overflow-hidden bg-white"
-      data-testid={`attachment-${label.toLowerCase().replace(/\s+/g, "-")}`}
+      data-testid={testId}
     >
-      <div className="aspect-video w-full bg-slate-100 overflow-hidden">
-        <img src={src} alt={label} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+      <div className="aspect-video w-full bg-red-50 flex items-center justify-center">
+        <div className="text-center">
+          <FileText className="mx-auto h-10 w-10 text-red-600" />
+          <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-red-700">PDF</div>
+        </div>
       </div>
       <div className="px-3 py-2 border-t border-slate-200">
         <div className="text-xs font-semibold uppercase tracking-wider text-slate-600">{label}</div>
-        <div className="text-[10px] text-blue-700">Klik untuk memperbesar</div>
+        <div className="text-[10px] text-blue-700">Klik untuk membuka PDF</div>
       </div>
     </a>
   );

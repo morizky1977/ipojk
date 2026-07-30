@@ -13,9 +13,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Upload, X, ImageIcon } from "lucide-react";
+import { Loader2, Upload, X, FileText, ImageIcon } from "lucide-react";
 
-const MAX_MB = 3;
+const MAX_MB = 5;
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -25,6 +25,15 @@ function fileToBase64(file) {
     reader.readAsDataURL(file);
   });
 }
+
+/**
+ * Each attachment slot has one of two shapes:
+ *  - { kind: "image", dataUrl: "data:image/..;base64,..", name }
+ *  - { kind: "pdf",   filename: "abc.pdf",       name, size }
+ * We store both in local component state, then transform on submit:
+ *  image → payload[key + "_image"] = dataUrl
+ *  pdf   → payload[key + "_file"]  = filename (already uploaded to server)
+ */
 
 export default function InputKegiatanPage() {
   const nav = useNavigate();
@@ -36,10 +45,13 @@ export default function InputKegiatanPage() {
     tanggal: new Date().toISOString().slice(0, 10),
     nominal: "",
     catatan: "",
-    nota_image: null,
-    foto_kegiatan_image: null,
-    absensi_image: null,
   });
+  const [attach, setAttach] = useState({
+    nota: null,
+    foto_kegiatan: null,
+    absensi: null,
+  });
+  const [uploading, setUploading] = useState({ nota: false, foto_kegiatan: false, absensi: false });
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -48,21 +60,50 @@ export default function InputKegiatanPage() {
 
   const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
 
-  const onFileChange = async (key, file) => {
+  const onFileChange = async (slot, file) => {
     if (!file) {
-      setField(key, null);
+      setAttach((a) => ({ ...a, [slot]: null }));
       return;
     }
-    if (!file.type.startsWith("image/")) {
-      toast.error("Hanya file gambar yang diperbolehkan");
+    const isPdf = file.type === "application/pdf";
+    const isImage = file.type.startsWith("image/");
+    if (!isPdf && !isImage) {
+      toast.error("Hanya PDF atau gambar (JPG/PNG/WebP) yang diperbolehkan");
       return;
     }
     if (file.size > MAX_MB * 1024 * 1024) {
       toast.error(`Ukuran maksimum ${MAX_MB} MB`);
       return;
     }
-    const b64 = await fileToBase64(file);
-    setField(key, b64);
+
+    if (isImage) {
+      // Keep existing behaviour: base64 in DB
+      const b64 = await fileToBase64(file);
+      setAttach((a) => ({
+        ...a,
+        [slot]: { kind: "image", dataUrl: b64, name: file.name, size: file.size },
+      }));
+      return;
+    }
+
+    // PDF → upload to server /api/uploads
+    setUploading((u) => ({ ...u, [slot]: true }));
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await api.post("/uploads", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setAttach((a) => ({
+        ...a,
+        [slot]: { kind: "pdf", filename: data.filename, name: file.name, size: data.size },
+      }));
+      toast.success("PDF berhasil diunggah");
+    } catch (e) {
+      toast.error(formatApiError(e.response?.data?.detail) || "Gagal upload PDF");
+    } finally {
+      setUploading((u) => ({ ...u, [slot]: false }));
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -73,11 +114,18 @@ export default function InputKegiatanPage() {
     }
     setSubmitting(true);
     try {
-      const dt = form.tanggal;
-      await api.post("/kegiatan", {
+      const payload = {
         ...form,
         nominal: Number(String(form.nominal).replace(/[^\d.-]/g, "")),
-      });
+      };
+      for (const slot of ["nota", "foto_kegiatan", "absensi"]) {
+        const a = attach[slot];
+        if (!a) continue;
+        if (a.kind === "image") payload[`${slot}_image`] = a.dataUrl;
+        else if (a.kind === "pdf") payload[`${slot}_file`] = a.filename;
+      }
+      const dt = form.tanggal;
+      await api.post("/kegiatan", payload);
       toast.success("Kegiatan berhasil disimpan");
       const m = parseInt(dt.split("-")[1], 10);
       const s = m <= 6 ? 1 : 2;
@@ -179,11 +227,7 @@ export default function InputKegiatanPage() {
                   className="pl-10 font-mono"
                 />
               </div>
-              {form.nominal && (
-                <p className="mt-1 text-xs text-slate-500">
-                  {formatRupiah(form.nominal)}
-                </p>
-              )}
+              {form.nominal && <p className="mt-1 text-xs text-slate-500">{formatRupiah(form.nominal)}</p>}
             </Field>
 
             <Field label="Catatan (opsional)">
@@ -200,25 +244,33 @@ export default function InputKegiatanPage() {
 
         <div className="rounded-xl border border-slate-200 bg-white p-6">
           <h2 className="font-heading font-bold text-slate-900">Lampiran</h2>
-          <p className="text-xs text-slate-500 mb-4">Format: JPG/PNG. Maksimum {MAX_MB} MB per file.</p>
+          <p className="text-xs text-slate-500 mb-4">
+            Format: JPG / PNG / WebP / <span className="font-semibold">PDF</span>. Maksimum {MAX_MB} MB per file.
+          </p>
           <div className="grid gap-4 md:grid-cols-3">
             <FileDrop
               testId="upload-nota"
               label="Nota / Kwitansi"
-              value={form.nota_image}
-              onChange={(f) => onFileChange("nota_image", f)}
+              value={attach.nota}
+              busy={uploading.nota}
+              onChange={(f) => onFileChange("nota", f)}
+              onRemove={() => setAttach((a) => ({ ...a, nota: null }))}
             />
             <FileDrop
               testId="upload-foto-kegiatan"
               label="Foto Kegiatan"
-              value={form.foto_kegiatan_image}
-              onChange={(f) => onFileChange("foto_kegiatan_image", f)}
+              value={attach.foto_kegiatan}
+              busy={uploading.foto_kegiatan}
+              onChange={(f) => onFileChange("foto_kegiatan", f)}
+              onRemove={() => setAttach((a) => ({ ...a, foto_kegiatan: null }))}
             />
             <FileDrop
               testId="upload-absensi"
               label="Absensi"
-              value={form.absensi_image}
-              onChange={(f) => onFileChange("absensi_image", f)}
+              value={attach.absensi}
+              busy={uploading.absensi}
+              onChange={(f) => onFileChange("absensi", f)}
+              onRemove={() => setAttach((a) => ({ ...a, absensi: null }))}
             />
           </div>
         </div>
@@ -257,19 +309,37 @@ function Field({ label, required, children }) {
   );
 }
 
-function FileDrop({ label, value, onChange, testId }) {
+function fmtSize(bytes) {
+  if (!bytes) return "";
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(0)} KB`;
+  return `${(kb / 1024).toFixed(1)} MB`;
+}
+
+function FileDrop({ label, value, onChange, onRemove, testId, busy }) {
   const inputId = `file-${testId}`;
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
-        {label}
-      </div>
+      <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">{label}</div>
+
       {value ? (
         <div className="relative">
-          <img src={value} alt={label} className="rounded-md w-full h-32 object-cover" />
+          {value.kind === "image" ? (
+            <img src={value.dataUrl} alt={label} className="rounded-md w-full h-32 object-cover" />
+          ) : (
+            <div className="flex h-32 items-center justify-center rounded-md bg-white border border-slate-200">
+              <div className="text-center px-2">
+                <FileText className="mx-auto h-8 w-8 text-red-600" />
+                <div className="mt-1 text-xs font-semibold text-slate-700 truncate max-w-[10rem]" title={value.name}>
+                  {value.name}
+                </div>
+                <div className="text-[10px] text-slate-500">PDF · {fmtSize(value.size)}</div>
+              </div>
+            </div>
+          )}
           <button
             type="button"
-            onClick={() => onChange(null)}
+            onClick={onRemove}
             data-testid={`${testId}-remove`}
             className="absolute -top-2 -right-2 rounded-full bg-red-600 text-white p-1 shadow"
           >
@@ -279,16 +349,27 @@ function FileDrop({ label, value, onChange, testId }) {
       ) : (
         <label
           htmlFor={inputId}
-          className="flex h-32 cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-slate-300 bg-white text-slate-500 hover:border-blue-500 hover:text-blue-700 transition-colors"
+          className={`flex h-32 cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-slate-300 bg-white text-slate-500 hover:border-blue-500 hover:text-blue-700 transition-colors ${
+            busy ? "opacity-60 pointer-events-none" : ""
+          }`}
         >
-          <Upload className="h-5 w-5 mb-1" />
-          <span className="text-xs font-semibold">Upload</span>
-          <span className="text-[10px] text-slate-400">Klik untuk pilih</span>
+          {busy ? (
+            <>
+              <Loader2 className="h-5 w-5 mb-1 animate-spin" />
+              <span className="text-xs font-semibold">Mengunggah…</span>
+            </>
+          ) : (
+            <>
+              <Upload className="h-5 w-5 mb-1" />
+              <span className="text-xs font-semibold">Upload</span>
+              <span className="text-[10px] text-slate-400">Gambar / PDF (max 5 MB)</span>
+            </>
+          )}
           <input
             id={inputId}
             data-testid={testId}
             type="file"
-            accept="image/*"
+            accept="image/*,application/pdf"
             className="hidden"
             onChange={(e) => onChange(e.target.files?.[0])}
           />

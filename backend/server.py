@@ -13,8 +13,8 @@ import jwt
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Literal
 
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File
+from fastapi.responses import StreamingResponse, FileResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr, ConfigDict
@@ -27,6 +27,16 @@ from openpyxl.styles import Font as XLFont
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+
+UPLOAD_DIR = ROOT_DIR / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_UPLOAD_MB = 5
+ALLOWED_UPLOAD_MIME = {
+    "application/pdf": ".pdf",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
 
 JWT_ALGORITHM = "HS256"
 JWT_SECRET = os.environ["JWT_SECRET"]
@@ -99,6 +109,9 @@ class KegiatanCreate(BaseModel):
     nota_image: Optional[str] = None       # base64 data-url
     foto_kegiatan_image: Optional[str] = None
     absensi_image: Optional[str] = None
+    nota_file: Optional[str] = None        # filename in /uploads (for PDF)
+    foto_kegiatan_file: Optional[str] = None
+    absensi_file: Optional[str] = None
 
 class KegiatanPublic(BaseModel):
     id: str
@@ -111,6 +124,9 @@ class KegiatanPublic(BaseModel):
     nota_image: Optional[str] = None
     foto_kegiatan_image: Optional[str] = None
     absensi_image: Optional[str] = None
+    nota_file: Optional[str] = None
+    foto_kegiatan_file: Optional[str] = None
+    absensi_file: Optional[str] = None
     semester: int
     tahun: int
     created_by: str
@@ -256,6 +272,9 @@ def kegiatan_to_public(k: dict) -> dict:
         "nota_image": k.get("nota_image"),
         "foto_kegiatan_image": k.get("foto_kegiatan_image"),
         "absensi_image": k.get("absensi_image"),
+        "nota_file": k.get("nota_file"),
+        "foto_kegiatan_file": k.get("foto_kegiatan_file"),
+        "absensi_file": k.get("absensi_file"),
         "semester": k["semester"],
         "tahun": k["tahun"],
         "created_by": k["created_by"],
@@ -284,6 +303,9 @@ async def create_kegiatan(data: KegiatanCreate, user: dict = Depends(get_current
         "nota_image": data.nota_image,
         "foto_kegiatan_image": data.foto_kegiatan_image,
         "absensi_image": data.absensi_image,
+        "nota_file": data.nota_file,
+        "foto_kegiatan_file": data.foto_kegiatan_file,
+        "absensi_file": data.absensi_file,
         "semester": semester_of(data.tanggal),
         "tahun": dt.year,
         "created_by": user["id"],
@@ -408,8 +430,83 @@ async def delete_kegiatan(keg_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Kegiatan tidak ditemukan")
     if user["role"] != "admin" and doc["created_by"] != user["id"]:
         raise HTTPException(status_code=403, detail="Tidak diizinkan menghapus kegiatan ini")
+    # cleanup attached files
+    for key in ("nota_file", "foto_kegiatan_file", "absensi_file"):
+        fname = doc.get(key)
+        if fname:
+            fp = UPLOAD_DIR / fname
+            try:
+                if fp.is_file() and fp.resolve().parent == UPLOAD_DIR.resolve():
+                    fp.unlink()
+            except Exception:
+                pass
     await db.kegiatan.delete_one({"id": keg_id})
     return {"ok": True}
+
+# ─────────────────────────────────────────────────
+# File Upload / Serve (local storage — PDF & images)
+# ─────────────────────────────────────────────────
+@api_router.post("/uploads")
+async def upload_file(file: UploadFile = File(...), _: dict = Depends(get_current_user)):
+    content_type = (file.content_type or "").lower()
+    if content_type not in ALLOWED_UPLOAD_MIME:
+        raise HTTPException(
+            status_code=400,
+            detail="Tipe file tidak didukung. Hanya PDF/JPG/PNG/WebP.",
+        )
+    # size check by reading (max 5MB)
+    max_bytes = MAX_UPLOAD_MB * 1024 * 1024
+    data = await file.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=400, detail=f"Ukuran file melebihi {MAX_UPLOAD_MB} MB")
+    if len(data) == 0:
+        raise HTTPException(status_code=400, detail="File kosong")
+    ext = ALLOWED_UPLOAD_MIME[content_type]
+    fname = f"{uuid.uuid4().hex}{ext}"
+    fp = UPLOAD_DIR / fname
+    fp.write_bytes(data)
+    return {
+        "filename": fname,
+        "size": len(data),
+        "content_type": content_type,
+        "url": f"/api/files/{fname}",
+    }
+
+@api_router.get("/files/{fname}")
+async def serve_file(fname: str, request: Request):
+    # Auth: accept Bearer header OR ?token= query for embedding in <img>/<a>
+    token = None
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:]
+    if not token:
+        token = request.query_params.get("token")
+    if not token:
+        raise HTTPException(status_code=401, detail="Tidak terautentikasi")
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        if payload.get("type") != "access":
+            raise HTTPException(status_code=401, detail="Tipe token tidak valid")
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Sesi berakhir")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Token tidak valid")
+
+    # prevent path traversal
+    safe = os.path.basename(fname)
+    fp = UPLOAD_DIR / safe
+    if not fp.is_file() or fp.resolve().parent != UPLOAD_DIR.resolve():
+        raise HTTPException(status_code=404, detail="File tidak ditemukan")
+
+    ext = fp.suffix.lower()
+    media_type = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+    }.get(ext, "application/octet-stream")
+    return FileResponse(fp, media_type=media_type, filename=safe)
 
 # ─────────────────────────────────────────────────
 # (Excel export moved above /kegiatan/{keg_id})

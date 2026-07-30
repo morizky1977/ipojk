@@ -1,0 +1,62 @@
+{
+  "summary": "Full backend + frontend testing of the new file-upload feature (PDF + images). Added /app/backend/tests/test_uploads.py (12 new tests). All 31 backend tests pass (existing 19 + 12 new). Frontend end-to-end flow verified via Playwright against the public URL: login → input-kegiatan → upload PDF into 'nota' slot + PNG into 'foto_kegiatan' slot → submit → assert POST /api/kegiatan payload contains nota_file=<uuid>.pdf (not nota_image) and foto_kegiatan_image=data:image/... (not foto_kegiatan_file) → open detail modal → verify AttachmentPreview renders PDF card ('Klik untuk membuka PDF' with authenticated ?token= href) and image card ('Klik untuk memperbesar'). Delete cleanup then verified. No blockers found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Detail modal", "issues": ["Radix DialogContent a11y warning: Missing Description or aria-describedby (carried over from prev iteration, still not fixed)."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_uploads.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/all_results.xml",
+    "/app/test_reports/pytest/uploads_results.xml"
+  ],
+  "verified_features": [
+    "POST /api/uploads with PDF → 200 {filename,size,content_type,url}, file written to /app/backend/uploads/",
+    "POST /api/uploads with PNG → 200 (backward compatible)",
+    "POST /api/uploads text/plain and video/mp4 → 400 'Tipe file tidak didukung'",
+    "POST /api/uploads >5MB → 400 'Ukuran file melebihi 5 MB'",
+    "POST /api/uploads without Authorization → 401",
+    "GET /api/files/{fname} with Bearer header → 200 Content-Type application/pdf",
+    "GET /api/files/{fname}?token=<jwt> → 200 (works for browser <a href>)",
+    "GET /api/files/{fname} without token → 401",
+    "GET /api/files/nonexistent.pdf → 404",
+    "Path traversal encoded (%2F..%2Fetc%2Fpasswd) → 404 safe; raw ../../etc/passwd normalized by client before reaching server, /etc/passwd content never returned",
+    "POST /api/kegiatan accepts nota_file / foto_kegiatan_file / absensi_file and returns them in payload; GET list & GET /{id} include them",
+    "DELETE /api/kegiatan/{id} removes associated files from /app/backend/uploads/ (verified fs.exists() is False after delete)",
+    "Frontend FileDrop inputs have accept='image/*,application/pdf' for all three slots",
+    "Frontend uploads PDF via multipart POST /api/uploads, shows red PDF icon + filename preview",
+    "Frontend submit payload correctly maps PDF→{slot}_file and Image→{slot}_image",
+    "Dashboard AttachmentPreview renders PDF card with 'Klik untuk membuka PDF' and href includes ?token=<jwt>",
+    "Dashboard AttachmentPreview still renders images with 'Klik untuk memperbesar'",
+    "Regression: login, dashboard summary/filter/export, delete kegiatan, pengurus CRUD all still pass (31/31)"
+  ],
+  "action_items": [
+    "Optional: silence Radix DialogContent a11y warning by adding <DialogDescription/> or aria-describedby.",
+    "Optional hardening: server currently trusts the Content-Type header sent by the client. A malicious client could label an .exe as application/pdf and it would be accepted (and served with Content-Type: application/pdf later since suffix is chosen from MIME). Consider magic-byte sniffing (%PDF header, PNG/JPEG signatures) for extra safety.",
+    "Optional: Content-Disposition on /api/files/{fname} is set with filename=<uuid>, which forces download in some browsers. For PDFs you may want inline disposition so it opens in a new tab preview."
+  ],
+  "critical_code_review_comments": [
+    "server.py grew to 565 lines — still manageable but approaching 700-line threshold; consider splitting into routers (auth.py, kegiatan.py, uploads.py).",
+    "delete_kegiatan file cleanup silently swallows exceptions (try/except pass). At minimum log the failure so orphaned files aren't invisible.",
+    "Client-side Content-Type is fully trusted for MIME validation. Add magic-byte check for defense-in-depth.",
+    "DashboardPage.AttachmentPreview reads token from localStorage on render only; if token rotates while modal is open the href becomes stale. Minor, acceptable for MVP.",
+    "InputKegiatanPage: PDF upload is fire-and-forget on selection; if user removes the slot after successful upload, the orphaned file on server is never deleted. Consider a DELETE /api/uploads/{fname} endpoint or server-side GC of unattached files older than N hours."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_uploads.py (new)"
+  ],
+  "success_rate": {"backend": "100% (31/31)", "frontend": "100% (all upload flows pass)"},
+  "test_credentials": "Admin: oulanderku@gmail.com / 12345678",
+  "seed_data_creation": "Tests create and self-cleanup temporary uploads + a TEST_UploadFlow_PDF kegiatan (deleted at end of Playwright run). No residual test data left in DB or /app/backend/uploads/.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Uploads live at /app/backend/uploads/. Auth on GET /api/files supports both Bearer and ?token= query. Frontend stores JWT in localStorage under key 'ipojk_token' (used by DashboardPage.AttachmentPreview to build authenticated href). PDF fire-and-forget upload happens on file select in InputKegiatanPage; removing the slot on the client does NOT delete server file (documented limitation).",
+  "rca of the issue": "N/A — feature verification, no bugs found."
+}
